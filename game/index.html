@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GALACTIC WAR — Kessari Reach</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #070b1a; color: #eef6ff;
+      font-family: "Segoe UI", "Trebuchet MS", Roboto, Helvetica, Arial, sans-serif; }
+    #game-canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+    #ui-root { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+    .panel { background: rgba(8, 16, 34, 0.78); border: 1.5px solid rgba(56, 214, 255, 0.45);
+      border-radius: 10px; box-shadow: 0 0 18px rgba(10, 140, 220, 0.20); }
+    #top-hud { position: absolute; top: 12px; left: 14px; right: 14px; display: flex;
+      justify-content: space-between; gap: 10px; align-items: stretch; }
+    .hud-box { padding: 8px 14px; min-width: 150px; }
+    .hud-title { font-size: 20px; font-weight: 900; letter-spacing: 2px; color: #fff; }
+    .hud-sub { font-size: 13px; font-weight: 700; color: #82cfff; letter-spacing: 1px; }
+    .hud-big { font-size: 32px; font-weight: 900; line-height: 1.05; color: #fff; }
+    .hud-label { font-size: 11px; font-weight: 700; letter-spacing: 1.4px; color: #82cfff; text-transform: uppercase; }
+    .hud-row { display: flex; gap: 18px; align-items: center; }
+    .bar { height: 10px; border-radius: 5px; background: rgba(255,255,255,0.14); overflow: hidden; margin-top: 5px; }
+    .bar > div { height: 100%; border-radius: 5px; background: linear-gradient(90deg, #22e6ff, #39e75f); transition: width 0.15s; }
+    #hull-fill { background: linear-gradient(90deg, #39e75f, #ffd447); }
+    #fuel-fill { background: linear-gradient(90deg, #ffd447, #ff7a1a); }
+    .warn { color: #ff5a5a !important; animation: blink 0.7s steps(2) infinite; }
+    @keyframes blink { 50% { opacity: 0.35; } }
+    #timer-box { text-align: right; min-width: 170px; }
+    #timer-text { font-size: 36px; font-weight: 900; }
+    #log-panel { position: absolute; left: 14px; bottom: 14px; width: 330px; padding: 10px 12px; }
+    #log-list { list-style: none; margin: 0; padding: 0; font-size: 15px; line-height: 1.45; }
+    #log-list li { padding: 2px 0; color: #d6ecff; }
+    #log-list li:first-child { color: #ffd447; font-weight: 700; }
+    #log-list li.pop { animation: pop 0.25s ease-out; }
+    @keyframes pop { from { transform: scale(1.12); } to { transform: scale(1); } }
+    #radar-wrap { position: absolute; right: 14px; bottom: 14px; padding: 8px; }
+    #radar { display: block; border-radius: 50%; background: rgba(4, 10, 24, 0.6); }
+    #hint { position: absolute; bottom: 16px; left: 54%; transform: translateX(-50%);
+      font-size: 14px; letter-spacing: 1px; color: #9fd8ff; text-shadow: 0 1px 4px #000;
+      background: rgba(8,16,34,0.55); padding: 5px 14px; border-radius: 8px; }
+    #reticle { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none;
+      border: 2px solid rgba(255,255,255,0.9); border-radius: 50%;
+      box-shadow: 0 0 8px rgba(56,214,255,0.8); }
+    #reticle::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px;
+      margin: -2px 0 0 -2px; background: #ff5a5a; border-radius: 50%; }
+    #banner { position: absolute; top: 22%; left: 50%; transform: translateX(-50%);
+      font-size: 34px; font-weight: 900; letter-spacing: 2px; color: #ffd447; text-align: center;
+      text-shadow: 0 2px 12px #000, 0 0 24px rgba(255,212,71,0.55); display: none; white-space: nowrap; }
+    #vignette { position: fixed; inset: 0; pointer-events: none; z-index: 9; opacity: 0;
+      background: radial-gradient(ellipse at center, transparent 55%, rgba(255,0,0,0.55) 100%); }
+    .overlay { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; background: rgba(4, 8, 20, 0.82); pointer-events: auto; }
+    .overlay h1 { font-size: 46px; letter-spacing: 6px; margin: 0 0 6px 0; color: #fff;
+      text-shadow: 0 0 26px rgba(56,214,255,0.7); }
+    .overlay h2 { font-size: 17px; font-weight: 600; color: #9fd8ff; margin: 0 0 26px 0; letter-spacing: 1px; }
+    #ship-cards { display: flex; gap: 14px; }
+    .ship-card { width: 208px; padding: 16px 14px; cursor: pointer; text-align: left;
+      background: rgba(8,16,34,0.85); border: 2px solid rgba(56,214,255,0.35); border-radius: 12px; color: #eef6ff; }
+    .ship-card:hover { border-color: #fff; transform: translateY(-3px); }
+    .ship-card .sc-name { font-size: 19px; font-weight: 900; }
+    .ship-card .sc-role { font-size: 12px; color: #82cfff; letter-spacing: 1px; margin: 2px 0 10px 0; }
+    .ship-card .sc-stat { font-size: 12px; margin: 3px 0; color: #cfe8ff; }
+    .ship-card .sc-att { font-size: 12px; margin-top: 10px; color: #ffd447; line-height: 1.5; }
+    .ship-card .sc-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+    #end-title { font-size: 44px; letter-spacing: 4px; }
+    #end-sub { font-size: 17px; color: #cfe8ff; margin: 10px 0 22px 0; }
+    .big-btn { pointer-events: auto; font-size: 17px; font-weight: 800; letter-spacing: 1px;
+      padding: 12px 30px; border-radius: 10px; border: 2px solid #22e6ff; color: #06121f;
+      background: #22e6ff; cursor: pointer; }
+    .big-btn:hover { background: #8ef1ff; }
+    #map-screen { background: rgba(3, 6, 16, 0.97); }
+    #map-canvas { border: 2px solid rgba(56,214,255,0.5); border-radius: 12px; background: #050a18; }
+    #map-info { margin-top: 12px; font-size: 15px; color: #ffd447; letter-spacing: 1px; min-height: 22px; }
+    #map-hint { margin-top: 6px; font-size: 13px; color: #9fd8ff; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="vignette"></div>
+  <div id="ui-root">
+    <div id="top-hud">
+      <div class="panel hud-box">
+        <div class="hud-title">GALACTIC WAR</div>
+        <div class="hud-sub" id="ship-name">—</div>
+        <div class="bar"><div id="hull-fill" style="width:100%"></div></div>
+        <div class="hud-label" style="margin-top:4px">HULL <span id="hull-text" style="color:#fff">100</span></div>
+      </div>
+      <div class="panel hud-box">
+        <div class="hud-row">
+          <div><div class="hud-label">War Fuel</div><div class="hud-big" id="fuel-text">100</div></div>
+          <div><div class="hud-label">Credits</div><div class="hud-big" id="credits-text">0</div></div>
+          <div><div class="hud-label">Territories</div><div class="hud-big" id="terr-text">0/5</div></div>
+          <div><div class="hud-label">Kills</div><div class="hud-big" id="kills-text">0</div></div>
+        </div>
+        <div class="bar"><div id="fuel-fill" style="width:100%"></div></div>
+      </div>
+      <div class="panel hud-box" id="timer-box">
+        <div class="hud-label">Mission Timer</div>
+        <div id="timer-text">07:00</div>
+        <div class="hud-sub" id="cycle-text">CYCLE 1/14</div>
+      </div>
+    </div>
+    <div class="panel" id="log-panel"><ul id="log-list"></ul></div>
+    <div class="panel" id="radar-wrap"><canvas id="radar" width="200" height="200"></canvas></div>
+    <div id="hint">WASD thrust &nbsp;·&nbsp; MOUSE aim &amp; fire &nbsp;·&nbsp; SPACE scan &nbsp;·&nbsp; M map &nbsp;·&nbsp; SHIFT boost</div>
+    <div id="reticle"></div>
+    <div id="banner"></div>
+  </div>
+
+  <div class="overlay" id="select-screen">
+    <h1>GALACTIC WAR</h1>
+    <h2>Five worlds. Five flags. One ship. 14 cycles to take the Kessari Reach.</h2>
+    <div id="ship-cards"></div>
+    <p style="color:#9fd8ff; font-size:14px; margin-top:22px">Click a ship — or press 1–5 — to launch</p>
+  </div>
+
+  <div class="overlay hidden" id="map-screen">
+    <h1 style="font-size:30px; letter-spacing:4px">SECTOR MAP — KESSARI REACH</h1>
+    <canvas id="map-canvas" width="920" height="560"></canvas>
+    <div id="map-info">Click a planet to set your waypoint</div>
+    <div id="map-hint">M or Esc to close — the battle waits while the map is open</div>
+  </div>
+
+  <div class="overlay hidden" id="end-screen">
+    <h1 id="end-title">VICTORY</h1>
+    <div id="end-sub"></div>
+    <button class="big-btn" id="restart-btn">FLY AGAIN — PRESS R</button>
+  </div>
+
+  <div class="overlay hidden" id="pause-screen">
+    <h1 style="font-size:34px">PAUSED</h1>
+    <p style="color:#9fd8ff">Press P to resume</p>
+  </div>
+
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.min.js" } }
+  </script>
+  <script type="module" src="src/art.js"></script>
+  <script type="module" src="src/audio.js"></script>
+  <script type="module" src="src/log.js"></script>
+  <script type="module" src="src/fuel.js"></script>
+  <script type="module" src="src/timer.js"></script>
+  <script type="module" src="src/ships.js"></script>
+  <script type="module" src="src/planets.js"></script>
+  <script type="module" src="src/attachments.js"></script>
+  <script type="module" src="src/scan.js"></script>
+  <script type="module" src="src/combat.js"></script>
+  <script type="module" src="src/hud.js"></script>
+  <script type="module" src="src/map.js"></script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GALACTIC WAR — Aegis Reach</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #080d1e;
+      color: #eef6ff;
+      font-family: "Segoe UI", "Trebuchet MS", Roboto, Helvetica, Arial, sans-serif;
+    }
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .panel {
+      background: rgba(8, 16, 34, 0.80);
+      border: 1.5px solid rgba(56, 214, 255, 0.45);
+      box-shadow: 0 0 22px rgba(10, 140, 220, 0.22), inset 0 0 14px rgba(56, 214, 255, 0.08);
+      backdrop-filter: blur(4px);
+      border-radius: 10px;
+    }
+    /* TOP HUD */
+    #top-hud {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .hud-stat {
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 138px;
+    }
+    .hud-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: #82cfff;
+      margin-bottom: 2px;
+    }
+    .hud-value {
+      font-size: 34px;
+      font-weight: 800;
+      line-height: 1.02;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+    }
+    .hud-sub {
+      font-size: 12px;
+      font-weight: 600;
+      color: #9bb8d8;
+      margin-top: 2px;
+    }
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      margin-top: 5px;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.12s linear, background-color 0.2s;
+    }
+    .fuel-ok { color: #39f3b8; }
+    .fuel-warn { color: #ffbe3b; }
+    .fuel-crit { color: #ff4455; animation: pulseCrit 0.65s infinite alternate; }
+    @keyframes pulseCrit {
+      from { opacity: 1; text-shadow: 0 0 12px #ff3344; }
+      to { opacity: 0.58; text-shadow: 0 0 4px #ff3344; }
+    }
+    /* CONTEXT BANNER */
+    #context-banner {
+      position: absolute;
+      top: 104px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 20px;
+      border-radius: 8px;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 1.1px;
+      text-transform: uppercase;
+      text-align: center;
+      display: none;
+      z-index: 15;
+    }
+    #capture-bar-wrap {
+      position: absolute;
+      top: 146px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 340px;
+      padding: 8px 14px;
+      display: none;
+    }
+    /* BOTTOM LEFT: RADAR + ATTACHMENTS */
+    #bottom-left {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+    }
+    #radar-panel {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    #radar-canvas {
+      display: block;
+      width: 156px;
+      height: 156px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(16, 40, 74, 0.92) 0%, rgba(6, 14, 30, 0.96) 100%);
+      border: 1.5px solid rgba(56, 214, 255, 0.55);
+    }
+    #ship-card {
+      padding: 10px 12px;
+      width: 235px;
+    }
+    .att-slot {
+      margin-top: 6px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(130, 207, 255, 0.25);
+      font-size: 12px;
+      line-height: 1.25;
+    }
+    .att-slot.active {
+      background: rgba(255, 200, 50, 0.16);
+      border-color: rgba(255, 210, 70, 0.85);
+      color: #ffe27a;
+    }
+    .controls-hint {
+      margin-top: 7px;
+      font-size: 11px;
+      color: #9ec0df;
+      line-height: 1.35;
+    }
+    /* BOTTOM RIGHT: BATTLE LOG */
+    #battle-log-panel {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      width: 345px;
+      padding: 10px 12px;
+    }
+    #battle-log-title {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      color: #82cfff;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+    #battle-log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 156px;
+      overflow: hidden;
+    }
+    .log-entry {
+      font-size: 12.5px;
+      line-height: 1.28;
+      padding: 4px 7px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.05);
+      border-left: 3px solid #38d6ff;
+      animation: logPop 0.35s ease-out;
+    }
+    .log-entry.type-scan { border-left-color: #38d6ff; color: #ccf2ff; }
+    .log-entry.type-pickup { border-left-color: #ffd447; color: #fff0b3; background: rgba(255, 212, 71, 0.12); }
+    .log-entry.type-kill { border-left-color: #ff6b4a; color: #ffd4c9; }
+    .log-entry.type-capture { border-left-color: #34f59a; color: #c7ffe3; background: rgba(52, 245, 154, 0.12); }
+    .log-entry.type-warn { border-left-color: #ff3e55; color: #ffc7ce; background: rgba(255, 62, 85, 0.16); }
+    @keyframes logPop {
+      0% { transform: translateX(14px) scale(1.03); opacity: 0; }
+      100% { transform: translateX(0) scale(1); opacity: 1; }
+    }
+    /* OVERLAYS: SHIP SELECT / SECTOR MAP / END */
+    .fullscreen-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      background: radial-gradient(circle at center, rgba(12, 22, 48, 0.58) 0%, rgba(5, 10, 24, 0.88) 100%);
+    }
+    #ship-select-overlay {
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24px 28px;
+      background: linear-gradient(180deg, rgba(6, 12, 28, 0.72) 0%, rgba(6, 12, 28, 0.25) 48%, rgba(6, 12, 28, 0.88) 100%);
+    }
+    .ship-cards-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(150px, 220px));
+      gap: 12px;
+      width: 100%;
+      max-width: 1160px;
+    }
+    .ship-card {
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(9, 18, 38, 0.88);
+      border: 2px solid rgba(90, 170, 255, 0.35);
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .ship-card:hover { transform: translateY(-4px); border-color: rgba(130, 220, 255, 0.75); }
+    .ship-card.selected {
+      border-color: #ffd447;
+      box-shadow: 0 0 24px rgba(255, 212, 71, 0.42);
+      background: rgba(18, 32, 62, 0.94);
+    }
+    .btn-primary {
+      pointer-events: auto;
+      padding: 12px 34px;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #061124;
+      background: linear-gradient(90deg, #38d6ff, #34f59a);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(56, 214, 255, 0.45);
+    }
+    .btn-primary:hover { filter: brightness(1.1); transform: scale(1.02); }
+    /* SECTOR MAP */
+    #sector-map-box {
+      width: min(860px, 92vw);
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    #sector-map-canvas {
+      width: 100%;
+      height: 440px;
+      border-radius: 8px;
+      background: radial-gradient(circle at 55% 42%, rgba(28, 48, 96, 0.85) 0%, rgba(8, 14, 32, 0.96) 100%);
+      border: 1.5px solid rgba(56, 214, 255, 0.45);
+      cursor: crosshair;
+    }
+    #end-card {
+      padding: 28px 36px;
+      max-width: 520px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="ui-root">
+    <!-- TOP HUD -->
+    <div id="top-hud" style="display:none;">
+      <div class="panel hud-stat">
+        <div class="hud-label">War Fuel</div>
+        <div id="hud-fuel" class="hud-value fuel-ok">100%</div>
+        <div class="bar-track"><div id="hud-fuel-bar" class="bar-fill" style="width:100%;background:#39f3b8;"></div></div>
+      </div>
+      <div class="panel hud-stat">
+        <div class="hud-label">Hull Integrity</div>
+        <div id="hud-hull" class="hud-value" style="color:#66d9ff;">90</div>
+        <div class="bar-track"><div id="hud-hull-bar" class="bar-fill" style="width:100%;background:#38d6ff;"></div></div>
+      </div>
+      <div class="panel hud-stat">
+        <div class="hud-label">Credits</div>
+        <div id="hud-credits" class="hud-value" style="color:#ffd447;">0</div>
+        <div id="hud-kills" class="hud-sub">HOSTILES: 0</div>
+      </div>
+      <div class="panel hud-stat">
+        <div class="hud-label">Territories</div>
+        <div id="hud-territories" class="hud-value" style="color:#34f59a;">0/5</div>
+        <div id="hud-target-sub" class="hud-sub">TARGET: NONE</div>
+      </div>
+      <div class="panel hud-stat">
+        <div class="hud-label">Blockade Cycle</div>
+        <div id="hud-cycle" class="hud-value" style="color:#ff9e4a;">01/14</div>
+        <div id="hud-timer" class="hud-sub" style="font-size:15px;color:#ffd7b3;">07:00</div>
+      </div>
+    </div>
+
+    <div id="context-banner" class="panel"></div>
+
+    <div id="capture-bar-wrap" class="panel">
+      <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;letter-spacing:1px;">
+        <span id="capture-planet-name">CAPTURING PLANET</span>
+        <span id="capture-pct">0%</span>
+      </div>
+      <div class="bar-track" style="height:10px;margin-top:6px;">
+        <div id="capture-fill" class="bar-fill" style="width:0%;background:#34f59a;"></div>
+      </div>
+    </div>
+
+    <!-- BOTTOM LEFT -->
+    <div id="bottom-left" style="display:none;">
+      <div id="radar-panel" class="panel">
+        <canvas id="radar-canvas" width="156" height="156"></canvas>
+        <div style="font-size:10px;font-weight:700;letter-spacing:1.2px;color:#7ec8f8;margin-top:4px;">TACTICAL RADAR [M MAP]</div>
+      </div>
+      <div id="ship-card" class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span id="hud-ship-name" style="font-size:16px;font-weight:800;color:#ffffff;">INTERCEPTOR</span>
+          <span id="hud-scan-cd" style="font-size:11px;font-weight:700;color:#38d6ff;">SCAN READY</span>
+        </div>
+        <div id="hud-att-0" class="att-slot">[SPACE TO SCAN FOR ATTACHMENT]</div>
+        <div id="hud-att-1" class="att-slot">[SPACE TO SCAN FOR ATTACHMENT]</div>
+        <div class="controls-hint">
+          WASD Thrust · Mouse Aim/Fire · Shift Boost<br/>
+          Space Scan · M Sector Map · P Pause · R Restart
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM RIGHT -->
+    <div id="battle-log-panel" class="panel" style="display:none;">
+      <div id="battle-log-title">
+        <span>BATTLE LOG</span>
+        <span id="audio-toggle" style="pointer-events:auto;cursor:pointer;color:#ffd447;">[SOUND ON]</span>
+      </div>
+      <div id="battle-log-list"></div>
+    </div>
+  </div>
+
+  <!-- SHIP SELECT OVERLAY -->
+  <div id="ship-select-overlay" class="fullscreen-overlay" style="display:flex;">
+    <div style="text-align:center;">
+      <div style="font-size:13px;font-weight:800;letter-spacing:3px;color:#38d6ff;">AEGIS REACH CONFLICT</div>
+      <h1 style="margin:4px 0;font-size:46px;letter-spacing:3px;text-shadow:0 0 28px rgba(56,214,255,0.6);">GALACTIC WAR</h1>
+      <div style="font-size:15px;color:#b8d7f5;">Choose your warship. Scavenge its 2 prototype attachments in deep space. Capture all 5 planets in 14 cycles.</div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;">
+      <div id="ship-cards-container" class="ship-cards-row"></div>
+      <button id="launch-btn" class="btn-primary">LAUNCH WARSHIP</button>
+    </div>
+  </div>
+
+  <!-- SECTOR MAP OVERLAY -->
+  <div id="sector-map-overlay" class="fullscreen-overlay">
+    <div id="sector-map-box" class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <span style="font-size:22px;font-weight:800;letter-spacing:1.5px;color:#38d6ff;">AEGIS REACH SECTOR MAP</span>
+          <span style="font-size:13px;color:#a5c7e8;margin-left:12px;">Click any planet to plot dotted jump route</span>
+        </div>
+        <button id="close-map-btn" class="btn-primary" style="padding:6px 16px;font-size:13px;">CLOSE [M]</button>
+      </div>
+      <canvas id="sector-map-canvas" width="820" height="440"></canvas>
+      <div id="map-route-readout" style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;color:#d6ecff;">
+        <span>ACTIVE TARGET: NONE</span>
+        <span>CLICK PLANET TO CALCULATE FUEL &amp; DISTANCE</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE / END OVERLAY -->
+  <div id="end-overlay" class="fullscreen-overlay">
+    <div id="end-card" class="panel">
+      <h2 id="end-title" style="margin:0 0 8px;font-size:40px;letter-spacing:2px;">VICTORY</h2>
+      <p id="end-subtitle" style="margin:0 0 18px;font-size:16px;color:#c7def6;"></p>
+      <div id="end-stats" style="margin-bottom:20px;font-size:15px;line-height:1.7;color:#eef6ff;"></div>
+      <button id="restart-btn" class="btn-primary">DEPLOY AGAIN [R]</button>
+    </div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="src/art.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/log.js"></script>
+  <script src="src/fuel.js"></script>
+  <script src="src/timer.js"></script>
+  <script src="src/ships.js"></script>
+  <script src="src/planets.js"></script>
+  <script src="src/attachments.js"></script>
+  <script src="src/scan.js"></script>
+  <script src="src/combat.js"></script>
+  <script src="src/hud.js"></script>
+  <script src="src/map.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>
